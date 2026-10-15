@@ -1,178 +1,254 @@
+
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import Autoplay from "embla-carousel-autoplay";
-import { ArrowRight } from "lucide-react";
+import { Barlow_Condensed, Inter } from "next/font/google";
+import { ArrowLeft, ArrowRight, Pause, Play } from "lucide-react";
 import {
   Carousel,
   CarouselContent,
   CarouselItem,
-  CarouselNext,
-  CarouselPrevious,
   type CarouselApi,
 } from "@/components/ui/carousel";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { cn, formatPrice } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import type { FEATURED_PRODUCTS_QUERYResult } from "@/sanity.types";
 
-type FeaturedProduct = FEATURED_PRODUCTS_QUERYResult[number];
+const barlowCondensed = Barlow_Condensed({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800", "900"],
+  display: "swap",
+});
+
+const inter = Inter({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  display: "swap",
+});
 
 interface FeaturedCarouselProps {
   products: FEATURED_PRODUCTS_QUERYResult;
 }
 
-export function FeaturedCarousel({ products }: FeaturedCarouselProps) {
+const SLIDE_DURATION = 6000;
+
+const HERO_SLIDES = [
+  {
+    image: "/images/cricketbanner.png",
+    title: "OWN THE CREASE",
+    subtitle: "Find your edge. Play your shot.",
+    href: "/categories/cricket-bats",
+  },
+  {
+    image: "/images/banner2.png",
+    title: "MADE FOR THE GAME",
+    subtitle: "Your next innings starts here.",
+    href: "/categories/cricket-equipment",
+  },
+  
+];
+
+export function FeaturedCarousel() {
   const [api, setApi] = useState<CarouselApi>();
   const [current, setCurrent] = useState(0);
-  const [count, setCount] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(true);
+  const [progressKey, setProgressKey] = useState(0);
 
   useEffect(() => {
     if (!api) return;
 
-    setCount(api.scrollSnapList().length);
-    setCurrent(api.selectedScrollSnap());
+    const updateSlide = () => {
+      setCurrent(api.selectedScrollSnap() % HERO_SLIDES.length);
+      setProgressKey((key) => key + 1);
+    };
 
-    api.on("select", () => {
-      setCurrent(api.selectedScrollSnap());
-    });
+    updateSlide();
+    api.on("select", updateSlide);
+
+    return () => {
+      api.off("select", updateSlide);
+    };
   }, [api]);
 
   const scrollTo = useCallback(
-    (index: number) => {
-      api?.scrollTo(index);
-    },
+    (index: number) => api?.scrollTo(index),
     [api],
   );
 
-  if (products.length === 0) {
-    return null;
-  }
+  const toggleAutoplay = useCallback(() => {
+    const autoplay = api?.plugins()?.autoplay;
+    if (!autoplay) return;
+
+    if (autoplay.isPlaying()) {
+      autoplay.stop();
+      setIsPlaying(false);
+    } else {
+      autoplay.play();
+      setIsPlaying(true);
+      setProgressKey((key) => key + 1);
+    }
+  }, [api]);
+
+
 
   return (
-    <div className="relative w-full bg-gradient-to-br from-zinc-900 via-zinc-800 to-zinc-900 dark:from-zinc-950 dark:via-zinc-900 dark:to-zinc-950">
+    <section
+      aria-label="Featured cricket categories"
+      className="w-full bg-white"
+    >
       <Carousel
         setApi={setApi}
-        opts={{
-          loop: true,
-          align: "start",
-        }}
+        opts={{ loop: true, align: "start" }}
         plugins={[
           Autoplay({
-            delay: 5000,
+            delay: SLIDE_DURATION,
             stopOnInteraction: false,
-            stopOnMouseEnter: true,
+            stopOnMouseEnter: false,
           }),
         ]}
-        className="w-full"
+        className="relative w-full"
       >
-        <CarouselContent className="-ml-0">
-          {products.map((product) => (
-            <CarouselItem key={product._id} className="pl-0">
-              <FeaturedSlide product={product} />
+        <CarouselContent className="ml-0">
+          {HERO_SLIDES.map((slide) => (
+            <CarouselItem key={slide.title} className="pl-0">
+              <article className="relative isolate h-[60vh] lg:h-[95vh]  max-h-[1000px] overflow-hidden bg-neutral-900 text-white">
+                <Image
+                  src={slide.image}
+                  alt="Cricket action in a stadium"
+                  fill
+                  priority
+                  sizes="100vw"
+                  className="object-cover object-center"
+                />
+
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 bg-black/10"
+                />
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-x-0 bottom-0 h-[48%] bg-gradient-to-t from-black/60 via-black/15 to-transparent"
+                />
+
+                <div className="absolute inset-x-0 bottom-[10%] z-10 flex flex-col items-center px-5 text-center sm:bottom-[10%]">
+                  <h2 className={`${barlowCondensed.className} text-3xl font-bold uppercase leading-none tracking-tight sm:text-5xl md:text-5xl lg:text-5xl`}>
+                    {slide.title}
+                  </h2>
+
+                  <p className="mt-2 lg:mt-3 text-sm text-white sm:text-base">
+                    {slide.subtitle}
+                  </p>
+
+                  <div className="mt-3 lg:mt-6 flex items-center justify-center gap-3">
+                    <Button
+                      asChild
+                      className="h-10 rounded-full bg-white px-6 text-sm font-semibold text-black hover:bg-neutral-200"
+                    >
+                      <Link href={slide.href}>Shop</Link>
+                    </Button>
+
+                    <Button
+                      asChild
+                      className="h-10 rounded-full bg-red-600 px-6 text-sm font-semibold text-white hover:bg-red-700"
+                    >
+                      <Link href="/products">Explore</Link>
+                    </Button>
+                  </div>
+                </div>
+              </article>
             </CarouselItem>
           ))}
         </CarouselContent>
 
-        {/* Navigation arrows - positioned inside */}
-        <CarouselPrevious className="left-4 border-zinc-700 bg-zinc-800/80 text-white hover:bg-zinc-700 hover:text-white sm:left-8" />
-        <CarouselNext className="right-4 border-zinc-700 bg-zinc-800/80 text-white hover:bg-zinc-700 hover:text-white sm:right-8" />
-      </Carousel>
-
-      {/* Dot indicators */}
-      {count > 1 && (
-        <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-2 sm:bottom-6">
-          {Array.from({ length: count }).map((_, index) => (
-            <button
-              key={`dot-${index}`}
-              type="button"
-              onClick={() => scrollTo(index)}
-              className={cn(
-                "h-2 w-2 rounded-full transition-all duration-300",
-                current === index
-                  ? "w-6 bg-white"
-                  : "bg-white/40 hover:bg-white/60",
-              )}
-              aria-label={`Go to slide ${index + 1}`}
-            />
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-interface FeaturedSlideProps {
-  product: FeaturedProduct;
-}
-
-function FeaturedSlide({ product }: FeaturedSlideProps) {
-  const mainImage = product.images?.[0]?.asset?.url;
-
-  return (
-    <div className="flex min-h-[400px] flex-col md:min-h-[450px] md:flex-row lg:min-h-[500px]">
-      {/* Image Section - Left side (60% on desktop) */}
-      <div className="relative h-64 w-full md:h-auto md:w-3/5">
-        {mainImage ? (
-          <Image
-            src={mainImage}
-            alt={product.name ?? "Featured product"}
-            fill
-            className="object-cover"
-            sizes="(max-width: 768px) 100vw, 60vw"
-            priority
-          />
-        ) : (
-          <div className="flex h-full items-center justify-center bg-zinc-800">
-            <span className="text-zinc-500">No image</span>
+        {/* Three fixed-size indicators, centred at the bottom. */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-2 lg:bottom-4 z-20 flex justify-center">
+          <div className="pointer-events-auto flex items-center gap-2">
+            {HERO_SLIDES.map((slide, index) => (
+              <button
+                key={slide.title}
+                type="button"
+                onClick={() => scrollTo(index)}
+                aria-label={`Go to slide ${index + 1}`}
+                aria-current={current === index ? "true" : undefined}
+                className={cn(
+                  "h-[1px] w-2.5 lg:w-3 rounded-full transition-colors duration-200",
+                  current === index
+                    ? "bg-white"
+                    : "bg-gray-400/50 hover:bg-gray-300",
+                )}
+              />
+            ))}
           </div>
-        )}
-
-        {/* Gradient overlay for image edge blending */}
-        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-transparent to-zinc-900/90 dark:to-zinc-950/90 hidden md:block" />
-        <div className="absolute inset-0 bg-gradient-to-t from-zinc-900/90 via-transparent to-transparent md:hidden" />
-      </div>
-
-      {/* Content Section - Right side (40% on desktop) */}
-      <div className="flex w-full flex-col justify-center px-6 py-8 md:w-2/5 md:px-10 lg:px-16">
-        {product.category && (
-          <Badge
-            variant="secondary"
-            className="mb-4 w-fit bg-amber-500/20 text-amber-400 hover:bg-amber-500/30"
-          >
-            {product.category.title}
-          </Badge>
-        )}
-
-        <h2 className="text-2xl font-bold tracking-tight text-white sm:text-3xl lg:text-4xl">
-          {product.name}
-        </h2>
-
-        {product.description && (
-          <p className="mt-4 line-clamp-3 text-sm text-zinc-300 sm:text-base lg:text-lg">
-            {product.description}
-          </p>
-        )}
-
-        <p className="mt-6 text-3xl font-bold text-white lg:text-4xl">
-          {formatPrice(product.price)}
-        </p>
-
-        <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-          <Button
-            asChild
-            size="lg"
-            className="bg-white text-zinc-900 hover:bg-zinc-100"
-          >
-            <Link href={`/products/${product.slug}`}>
-              Shop Now
-              <ArrowRight className="ml-2 h-4 w-4" />
-            </Link>
-          </Button>
         </div>
-      </div>
-    </div>
+
+        {/* Playback first, followed by compact navigation buttons. */}
+        <div className="absolute bottom-4 right-4 z-30 flex items-center gap-2 sm:bottom-6 sm:right-7">
+          <button
+            type="button"
+            onClick={toggleAutoplay}
+            aria-label={isPlaying ? "Pause slideshow" : "Play slideshow"}
+            className="relative flex h-6 w-6 lg:h-10 lg:w-10 items-center justify-center rounded-full bg-white/90 text-black hover:bg-white"
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 40 40"
+              className="absolute inset-0 h-full w-full -rotate-90"
+            >
+              <circle
+                cx="20"
+                cy="20"
+                r="17.5"
+                fill="none"
+                stroke="currentColor"
+                strokeOpacity="0.18"
+                strokeWidth="1.5"
+              />
+              {isPlaying && (
+                <circle
+                  key={`${current}-${progressKey}`}
+                  cx="20"
+                  cy="20"
+                  r="17.5"
+                  fill="none"
+                  stroke="#dc2626"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeDasharray="109.96"
+                  strokeDashoffset="109.96"
+                  className="hero-progress"
+                />
+              )}
+            </svg>
+
+            {isPlaying ? (
+              <Pause className="relative h-2 w-2 lg:h-4 lg:w-4" />
+            ) : (
+              <Play className="relative h-2 w-2 lg:h-4 lg:w-4 translate-x-px" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => api?.scrollPrev()}
+            aria-label="Previous slide"
+            className=" h-9 w-9 items-center justify-center rounded-full bg-white/90 text-black hover:bg-white hidden lg:flex"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => api?.scrollNext()}
+            aria-label="Next slide"
+            className="hidden lg:flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-black hover:bg-white"
+          >
+            <ArrowRight className="h-4 w-4" />
+          </button>
+        </div>
+      </Carousel>
+    </section>
   );
 }

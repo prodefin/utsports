@@ -8,7 +8,7 @@ export const customerType = defineType({
   icon: UserIcon,
   groups: [
     { name: "details", title: "Customer Details", default: true },
-    { name: "stripe", title: "Stripe" },
+    
   ],
   fields: [
     defineField({
@@ -29,16 +29,7 @@ export const customerType = defineType({
       group: "details",
       description: "Clerk user ID for authentication",
     }),
-    defineField({
-      name: "stripeCustomerId",
-      type: "string",
-      group: "stripe",
-      readOnly: true,
-      description: "Stripe customer ID for payments",
-      validation: (rule) => [
-        rule.required().error("Stripe customer ID is required"),
-      ],
-    }),
+   
     defineField({
       name: "createdAt",
       type: "datetime",
@@ -51,16 +42,13 @@ export const customerType = defineType({
     select: {
       email: "email",
       name: "name",
-      stripeCustomerId: "stripeCustomerId",
     },
-    prepare({ email, name, stripeCustomerId }) {
+    prepare({ email, name }) {
       return {
-        title: name ?? email ?? "Unknown Customer",
-        subtitle: stripeCustomerId
-          ? `${email ?? ""} • ${stripeCustomerId}`
-          : (email ?? ""),
+        title: name || email,
+        subtitle: email,
       };
-    },
+    }
   },
   orderings: [
     {

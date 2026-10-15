@@ -70,14 +70,14 @@ export function AddToCartButton({
   return (
     <div
       className={cn(
-        "flex h-11 w-full items-center rounded-md border border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-900",
+        "flex h-11 w-full items-center  border border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-900",
         className,
       )}
     >
       <Button
         variant="ghost"
         size="icon"
-        className="h-full flex-1 rounded-r-none"
+        className="h-full flex-1 "
         onClick={handleDecrement}
       >
         <Minus className="h-4 w-4" />
@@ -88,7 +88,7 @@ export function AddToCartButton({
       <Button
         variant="ghost"
         size="icon"
-        className="h-full flex-1 rounded-l-none disabled:opacity-20"
+        className="h-full flex-1  disabled:opacity-20"
         onClick={handleAdd}
         disabled={isAtMax}
       >

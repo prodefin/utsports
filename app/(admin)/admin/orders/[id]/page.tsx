@@ -26,7 +26,7 @@ interface OrderDetailProjection {
   total: number;
   status: string;
   createdAt: string;
-  stripePaymentId: string | null;
+ 
   address: {
     name: string;
     line1: string;
@@ -61,7 +61,6 @@ function OrderDetailContent({ handle }: { handle: DocumentHandle }) {
       total,
       status,
       createdAt,
-      stripePaymentId,
       address{
         name,
         line1,
@@ -241,11 +240,6 @@ function OrderDetailContent({ handle }: { handle: DocumentHandle }) {
               <p className="break-all text-zinc-900 dark:text-zinc-100">
                 {data.email}
               </p>
-              {data.stripePaymentId && (
-                <p className="break-all text-xs text-zinc-500 dark:text-zinc-400">
-                  Payment: {data.stripePaymentId}
-                </p>
-              )}
             </div>
           </div>
 

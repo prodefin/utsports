@@ -1,251 +1,168 @@
+
 "use server";
 
-import { auth, currentUser } from "@clerk/nextjs/server";
-import Stripe from "stripe";
-import { client } from "@/sanity/lib/client";
+import { randomUUID } from "crypto";
+import { client, writeClient } from "@/sanity/lib/client";
 import { PRODUCTS_BY_IDS_QUERY } from "@/lib/sanity/queries/products";
-import { getOrCreateStripeCustomer } from "@/lib/actions/customer";
 
-if (!process.env.STRIPE_SECRET_KEY) {
-  throw new Error("STRIPE_SECRET_KEY is not defined");
-}
+export type PaymentMethod = "cod" | "bank_transfer";
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
-  apiVersion: "2025-11-17.clover",
-});
-
-// Types
-interface CartItem {
-  productId: string;
+export interface CreateOrderInput {
+  items: { productId: string; quantity: number }[];
   name: string;
-  price: number;
-  quantity: number;
-  image?: string;
+  email: string;
+  phone: string;
+  addressLine1: string;
+  addressLine2?: string;
+  city: string;
+  postcode: string;
+  country: string;
+  paymentMethod: PaymentMethod;
 }
 
-interface CheckoutResult {
+export interface CreateOrderResult {
   success: boolean;
-  url?: string;
+  orderNumber?: string;
   error?: string;
 }
 
-/**
- * Creates a Stripe Checkout Session from cart items
- * Validates stock and prices against Sanity before creating session
- */
-export async function createCheckoutSession(
-  items: CartItem[]
-): Promise<CheckoutResult> {
+export async function createOrder(
+  input: CreateOrderInput
+): Promise<CreateOrderResult> {
   try {
-    // 1. Verify user is authenticated
-    const { userId } = await auth();
-    const user = await currentUser();
+    const name = input.name?.trim();
+    const email = input.email?.trim().toLowerCase();
+    const phone = input.phone?.trim();
+    const addressLine1 = input.addressLine1?.trim();
+    const city = input.city?.trim();
+    const postcode = input.postcode?.trim();
+    const country = input.country?.trim();
 
-    if (!userId || !user) {
-      return { success: false, error: "Please sign in to checkout" };
+    if (
+      !name ||
+      !email ||
+      !phone ||
+      !addressLine1 ||
+      !city ||
+      !postcode ||
+      !country
+    ) {
+      return { success: false, error: "Please complete all required fields." };
     }
 
-    // 2. Validate cart is not empty
-    if (!items || items.length === 0) {
-      return { success: false, error: "Your cart is empty" };
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return { success: false, error: "Please enter a valid email address." };
     }
 
-    // 3. Fetch current product data from Sanity to validate prices/stock
-    const productIds = items.map((item) => item.productId);
-    const products = await client.fetch(PRODUCTS_BY_IDS_QUERY, {
-      ids: productIds,
-    });
+    if (
+      !["cod", "bank_transfer"].includes(input.paymentMethod) ||
+      !Array.isArray(input.items) ||
+      input.items.length === 0
+    ) {
+      return { success: false, error: "Invalid order or payment method." };
+    }
 
-    // 4. Validate each item
-    const validationErrors: string[] = [];
-    const validatedItems: {
-      product: (typeof products)[number];
-      quantity: number;
-    }[] = [];
+    if (
+      input.items.length > 100 ||
+      input.items.some(
+        (item) =>
+          !item.productId ||
+          !Number.isInteger(item.quantity) ||
+          item.quantity < 1 ||
+          item.quantity > 100
+      )
+    ) {
+      return { success: false, error: "Invalid product quantities." };
+    }
 
-    for (const item of items) {
+    const ids = input.items.map((item) => item.productId);
+
+    if (new Set(ids).size !== ids.length) {
+      return { success: false, error: "Duplicate cart items were detected." };
+    }
+
+    // Always use Sanity prices and stock, not browser-supplied prices.
+    const products = await client.fetch(PRODUCTS_BY_IDS_QUERY, { ids });
+
+    const validatedItems = input.items.map((item) => {
       const product = products.find(
         (p: { _id: string }) => p._id === item.productId
       );
 
       if (!product) {
-        validationErrors.push(`Product "${item.name}" is no longer available`);
-        continue;
+        throw new Error("A product is no longer available.");
       }
 
-      if ((product.stock ?? 0) === 0) {
-        validationErrors.push(`"${product.name}" is out of stock`);
-        continue;
+      if (
+        typeof product.price !== "number" ||
+        !Number.isFinite(product.price) ||
+        product.price < 0
+      ) {
+        throw new Error(`Invalid price for ${product.name ?? "a product"}.`);
       }
 
-      if (item.quantity > (product.stock ?? 0)) {
-        validationErrors.push(
-          `Only ${product.stock} of "${product.name}" available`
+      if (
+        typeof product.stock !== "number" ||
+        item.quantity > product.stock
+      ) {
+        throw new Error(
+          `${product.name ?? "A product"} has insufficient stock.`
         );
-        continue;
       }
 
-      validatedItems.push({ product, quantity: item.quantity });
-    }
-
-    if (validationErrors.length > 0) {
-      return { success: false, error: validationErrors.join(". ") };
-    }
-
-    // 5. Create Stripe line items with validated prices
-    const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] =
-      validatedItems.map(({ product, quantity }) => ({
-        price_data: {
-          currency: "gbp",
-          product_data: {
-            name: product.name ?? "Product",
-            images: product.image?.asset?.url ? [product.image.asset.url] : [],
-            metadata: {
-              productId: product._id,
-            },
-          },
-          unit_amount: Math.round((product.price ?? 0) * 100), // Convert to pence
-        },
-        quantity,
-      }));
-
-    // 6. Get or create Stripe customer
-    const userEmail = user.emailAddresses[0]?.emailAddress ?? "";
-    const userName =
-      `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || userEmail;
-
-    const { stripeCustomerId, sanityCustomerId } =
-      await getOrCreateStripeCustomer(userEmail, userName, userId);
-
-    // 7. Prepare metadata for webhook
-    const metadata = {
-      clerkUserId: userId,
-      userEmail,
-      sanityCustomerId,
-      productIds: validatedItems.map((i) => i.product._id).join(","),
-      quantities: validatedItems.map((i) => i.quantity).join(","),
-    };
-
-    // 8. Create Stripe Checkout Session
-    // Priority: NEXT_PUBLIC_BASE_URL > Vercel URL > localhost
-    const baseUrl =
-      process.env.NEXT_PUBLIC_BASE_URL ||
-      (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null) ||
-      "http://localhost:3000";
-
-    const session = await stripe.checkout.sessions.create({
-      mode: "payment",
-      payment_method_types: ["card"],
-      line_items: lineItems,
-      customer: stripeCustomerId,
-      shipping_address_collection: {
-        allowed_countries: [
-          "GB", // United Kingdom
-          "US", // United States
-          "CA", // Canada
-          "AU", // Australia
-          "NZ", // New Zealand
-          "IE", // Ireland
-          "DE", // Germany
-          "FR", // France
-          "ES", // Spain
-          "IT", // Italy
-          "NL", // Netherlands
-          "BE", // Belgium
-          "AT", // Austria
-          "CH", // Switzerland
-          "SE", // Sweden
-          "NO", // Norway
-          "DK", // Denmark
-          "FI", // Finland
-          "PT", // Portugal
-          "PL", // Poland
-          "CZ", // Czech Republic
-          "GR", // Greece
-          "HU", // Hungary
-          "RO", // Romania
-          "BG", // Bulgaria
-          "HR", // Croatia
-          "SI", // Slovenia
-          "SK", // Slovakia
-          "LT", // Lithuania
-          "LV", // Latvia
-          "EE", // Estonia
-          "LU", // Luxembourg
-          "MT", // Malta
-          "CY", // Cyprus
-          "JP", // Japan
-          "SG", // Singapore
-          "HK", // Hong Kong
-          "KR", // South Korea
-          "TW", // Taiwan
-          "MY", // Malaysia
-          "TH", // Thailand
-          "IN", // India
-          "AE", // United Arab Emirates
-          "SA", // Saudi Arabia
-          "IL", // Israel
-          "ZA", // South Africa
-          "BR", // Brazil
-          "MX", // Mexico
-          "AR", // Argentina
-          "CL", // Chile
-          "CO", // Colombia
-        ],
-      },
-      metadata,
-      success_url: `${baseUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${baseUrl}/checkout`,
+      return {
+        product: { _type: "reference" as const, _ref: product._id },
+        quantity: item.quantity,
+        priceAtPurchase: product.price,
+        lineTotal: product.price * item.quantity,
+      };
     });
 
-    return { success: true, url: session.url ?? undefined };
+    const total = validatedItems.reduce(
+      (sum, item) => sum + item.lineTotal,
+      0
+    );
+
+    // Unique document ID also helps prevent accidental duplicate writes.
+    const orderId = `order-${randomUUID()}`;
+    const orderNumber = `UT-${randomUUID().slice(0, 8).toUpperCase()}`;
+
+    const order = {
+      _id: orderId,
+      _type: "order",
+      orderNumber,
+      items: validatedItems.map(({ lineTotal, ...item }) => item),
+      total,
+      status: "pending",
+      email,
+      address: {
+        name,
+        line1: addressLine1,
+        line2: input.addressLine2?.trim() || "",
+        city,
+        phone,
+        postcode,
+        country,
+      },
+      paymentMethod: input.paymentMethod,
+      paymentStatus: "unpaid",
+      createdAt: new Date().toISOString(),
+    };
+
+    await writeClient.createIfNotExists(order);
+
+    return { success: true, orderNumber };
   } catch (error) {
-    console.error("Checkout error:", error);
+    console.error("Create order failed:", error);
+
     return {
       success: false,
-      error: "Something went wrong. Please try again.",
+      error:
+        error instanceof Error &&
+        !error.message.includes("Insufficient") &&
+        !error.message.includes("Invalid price")
+          ? error.message
+          : "We couldn't place your order. Please check availability and try again.",
     };
-  }
-}
-
-/**
- * Retrieves a checkout session by ID (for success page)
- */
-export async function getCheckoutSession(sessionId: string) {
-  try {
-    const { userId } = await auth();
-
-    if (!userId) {
-      return { success: false, error: "Not authenticated" };
-    }
-
-    const session = await stripe.checkout.sessions.retrieve(sessionId, {
-      expand: ["line_items", "customer_details"],
-    });
-
-    // Verify the session belongs to this user
-    if (session.metadata?.clerkUserId !== userId) {
-      return { success: false, error: "Session not found" };
-    }
-
-    return {
-      success: true,
-      session: {
-        id: session.id,
-        customerEmail: session.customer_details?.email,
-        customerName: session.customer_details?.name,
-        amountTotal: session.amount_total,
-        paymentStatus: session.payment_status,
-        shippingAddress: session.customer_details?.address,
-        lineItems: session.line_items?.data.map((item) => ({
-          name: item.description,
-          quantity: item.quantity,
-          amount: item.amount_total,
-        })),
-      },
-    };
-  } catch (error) {
-    console.error("Get session error:", error);
-    return { success: false, error: "Could not retrieve order details" };
   }
 }

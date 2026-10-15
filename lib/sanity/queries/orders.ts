@@ -1,9 +1,5 @@
 import { defineQuery } from "next-sanity";
 
-/**
- * Get orders by Clerk user ID
- * Used on orders list page
- */
 export const ORDERS_BY_USER_QUERY = defineQuery(`*[
   _type == "order"
   && clerkUserId == $clerkUserId
@@ -18,10 +14,6 @@ export const ORDERS_BY_USER_QUERY = defineQuery(`*[
   "itemImages": items[].product->images[0].asset->url
 }`);
 
-/**
- * Get single order by ID with full details
- * Used on order detail page
- */
 export const ORDER_BY_ID_QUERY = defineQuery(`*[
   _type == "order"
   && _id == $id
@@ -54,15 +46,14 @@ export const ORDER_BY_ID_QUERY = defineQuery(`*[
     line2,
     city,
     postcode,
-    country
+    country,
+    phone
   },
-  stripePaymentId,
+  paymentMethod,
+  paymentStatus,
   createdAt
 }`);
 
-/**
- * Get recent orders (for admin dashboard)
- */
 export const RECENT_ORDERS_QUERY = defineQuery(`*[
   _type == "order"
 ] | order(createdAt desc) [0...$limit] {
@@ -73,13 +64,3 @@ export const RECENT_ORDERS_QUERY = defineQuery(`*[
   status,
   createdAt
 }`);
-
-/**
- * Check if order exists by Stripe payment ID
- * Used for webhook idempotency check
- */
-export const ORDER_BY_STRIPE_PAYMENT_ID_QUERY = defineQuery(`*[
-  _type == "order"
-  && stripePaymentId == $stripePaymentId
-][0]{ _id }`);
-

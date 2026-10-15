@@ -1,12 +1,11 @@
+
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, CreditCard } from "lucide-react";
-import { toast } from "sonner";
+import { ArrowRight, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCartItems } from "@/lib/store/cart-store-provider";
-import { createCheckoutSession } from "@/lib/actions/checkout";
 
 interface CheckoutButtonProps {
   disabled?: boolean;
@@ -15,52 +14,50 @@ interface CheckoutButtonProps {
 export function CheckoutButton({ disabled }: CheckoutButtonProps) {
   const router = useRouter();
   const items = useCartItems();
-  const [isPending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
+  const [isNavigating, setIsNavigating] = useState(false);
 
   const handleCheckout = () => {
-    setError(null);
-
-    startTransition(async () => {
-      const result = await createCheckoutSession(items);
-
-      if (result.success && result.url) {
-        // Redirect to Stripe Checkout
-        router.push(result.url);
-      } else {
-        setError(result.error ?? "Checkout failed");
-        toast.error("Checkout Error", {
-          description: result.error ?? "Something went wrong",
-        });
-      }
+    console.log("Checkout clicked", {
+      itemCount: items.length,
+      disabled,
     });
+
+    if (disabled || isNavigating) return;
+
+    if (items.length === 0) {
+      console.error("Cannot continue: cart is empty.");
+      return;
+    }
+
+    setIsNavigating(true);
+
+    try {
+      router.push("/checkout");
+    } catch (error) {
+      console.error("Checkout navigation failed:", error);
+      setIsNavigating(false);
+    }
   };
 
   return (
-    <div className="space-y-2">
-      <Button
-        onClick={handleCheckout}
-        disabled={disabled || isPending || items.length === 0}
-        size="lg"
-        className="w-full"
-      >
-        {isPending ? (
-          <>
-            <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-            Processing...
-          </>
-        ) : (
-          <>
-            <CreditCard className="mr-2 h-5 w-5" />
-            Pay with Stripe
-          </>
-        )}
-      </Button>
-      {error && (
-        <p className="text-sm text-red-600 dark:text-red-400 text-center">
-          {error}
-        </p>
+    <Button
+      type="button"
+      onClick={handleCheckout}
+      disabled={disabled || isNavigating || items.length === 0}
+      size="lg"
+      className="w-full"
+    >
+      {isNavigating ? (
+        <>
+          <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+          Loading checkout...
+        </>
+      ) : (
+        <>
+          Continue to Checkout
+          <ArrowRight className="ml-2 h-5 w-5" />
+        </>
       )}
-    </div>
+    </Button>
   );
 }

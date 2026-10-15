@@ -76,7 +76,7 @@ export const orderType = defineType({
       name: "status",
       type: "string",
       group: "details",
-      initialValue: "paid",
+      initialValue: "pending",
       options: {
         list: ORDER_STATUS_SANITY_LIST,
         layout: "radio",
@@ -111,17 +111,46 @@ export const orderType = defineType({
         defineField({ name: "line1", type: "string", title: "Address Line 1" }),
         defineField({ name: "line2", type: "string", title: "Address Line 2" }),
         defineField({ name: "city", type: "string" }),
+        defineField({
+  name: "phone",
+  type: "string",
+  title: "Phone Number",
+}),
         defineField({ name: "postcode", type: "string", title: "Postcode" }),
         defineField({ name: "country", type: "string" }),
       ],
     }),
-    defineField({
-      name: "stripePaymentId",
-      type: "string",
-      group: "payment",
-      readOnly: true,
-      description: "Stripe payment intent ID",
-    }),
+    
+defineField({
+  name: "paymentMethod",
+  title: "Payment Method",
+  type: "string",
+  group: "payment",
+  options: {
+    list: [
+      { title: "Cash on Delivery", value: "cod" },
+      { title: "Bank Transfer", value: "bank_transfer" },
+    ],
+    layout: "radio",
+  },
+  validation: (rule) => rule.required(),
+}),
+defineField({
+  name: "paymentStatus",
+  title: "Payment Status",
+  type: "string",
+  group: "payment",
+  initialValue: "unpaid",
+  options: {
+    list: [
+      { title: "Unpaid", value: "unpaid" },
+      { title: "Awaiting Verification", value: "pending_verification" },
+      { title: "Paid", value: "paid" },
+    ],
+  },
+}),
+
+   
     defineField({
       name: "createdAt",
       type: "datetime",
