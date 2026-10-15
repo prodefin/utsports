@@ -267,7 +267,7 @@ Then fill in your values:
 NEXT_PUBLIC_SANITY_PROJECT_ID=Your_value_goes_here
 NEXT_PUBLIC_SANITY_DATASET=Your_value_goes_here
 NEXT_PUBLIC_SANITY_ORG_ID=Your_value_goes_here
-SANITY_API_WRITE_TOKEN=Your_value_goes_here
+SANITY_API_WRITE_TOKEN=sk5ji3Qap9OZrpBLuTobzMya60MigsEpJqmS2LqJ8J4DkYWpMkcZMhs3JVYbSEHZggLWnVoy3e17Ybo02mKgzkCij8ToPzI4d44pRbWDhK6wUAojm14zsgxPvSLWN9uPCdTS6ybRYzirGGQcDlfF9acYYC72nC1g5zcOWTSuLHzIqDp6p1DZ
 
 # Clerk
 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=Your_value_goes_here
@@ -330,7 +330,7 @@ npx sanity dataset import sample-data.ndjson
 ```
 
 #### 9. Start Development Server
-
+npm r
 ```bash
 pnpm dev
 ```
