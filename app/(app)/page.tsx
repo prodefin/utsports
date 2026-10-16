@@ -10,11 +10,13 @@ import {
   COMPLETE_CRICKET_KIT_QUERY,
   CRICKET_KITS_SHOWCASE_QUERY,
 } from "@/lib/sanity/queries/products";
-
+import { Footer } from "@/components/app/Footer";
 import { HomeCategorySection } from "@/components/app/HomeCategorySection";
 import { FeaturedCarousel } from "@/components/app/FeaturedCarousel";
 import { BatBrandShowcase } from "@/components/app/BatBrandShowcase";
 import { CompleteCricketKit } from "@/components/app/CompleteCricketKit";
+import { FAQSection } from "@/components/app/FAQSection";
+import { CTASection } from "@/components/app/CTASection";
 import {
   CricketKitsShowcase,
   type CricketKitProduct,
@@ -52,6 +54,52 @@ const BRAND_CONTENT = {
 } as const;
 
 function CricketBatsBanner() {
+  return (
+    <section
+      aria-label="Shop cricket bats"
+      className="relative w-full overflow-hidden bg-zinc-950"
+    >
+      <div className="relative aspect-[16/9] min-h-[360px] w-full sm:aspect-[16/7] sm:min-h-[440px] lg:aspect-[16/6] lg:min-h-[500px]">
+        <Image
+          src={BatBanner}
+          alt="Explore premium cricket bats from CA, Emperor and MB"
+          fill
+          priority={false}
+          sizes="100vw"
+          className="object-cover"
+        />
+
+        <div className="absolute inset-0 bg-gradient-to-t " />
+
+        <div className="absolute inset-x-0 bottom-[10%] z-10 flex flex-col items-center px-5 text-center sm:bottom-[12%]">
+          <h2
+            className={`${barlowCondensed.className} text-3xl font-semibold uppercase leading-none tracking-tight text-white drop-shadow-md sm:text-4xl md:text-4xl lg:text-4xl`}
+          >
+            Shop Cricket Bats
+          </h2>
+
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3 sm:mt-8 sm:gap-4">
+            <Link
+              href="/?category=cricket-bats"
+              className="inline-flex min-h-8 min-w-24 items-center justify-center rounded-full bg-white px-5 py-3.5 text-sm font-semibold text-black transition-colors hover:bg-neutral-200"
+            >
+              View Bats
+            </Link>
+
+            <Link
+              href="/?category=cricket"
+              className="inline-flex min-h-8 min-w-24 items-center justify-center rounded-full bg-red-600 px-5 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-red-700"
+            >
+              Cricket Products
+            </Link>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function CTABanner() {
   return (
     <section
       aria-label="Shop cricket bats"
@@ -146,6 +194,10 @@ export default async function HomePage() {
       <CompleteCricketKit data={kitResult.data} />
 
       <CricketKitsShowcase products={cricketKitProducts} />
+      <CTASection />
+      <FAQSection />
+      
+        
     </main>
   );
 }
