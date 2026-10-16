@@ -1,24 +1,32 @@
 
 import Image from "next/image";
+import Link from "next/link";
+import { Barlow_Condensed } from "next/font/google";
+
 import { sanityFetch } from "@/sanity/lib/live";
 import { ALL_CATEGORIES_QUERY } from "@/lib/sanity/queries/categories";
-import { BAT_BRAND_SHOWCASE_QUERY } from "@/lib/sanity/queries/products";
+import {
+  BAT_BRAND_SHOWCASE_QUERY,
+  COMPLETE_CRICKET_KIT_QUERY,
+  CRICKET_KITS_SHOWCASE_QUERY,
+} from "@/lib/sanity/queries/products";
+
 import { HomeCategorySection } from "@/components/app/HomeCategorySection";
 import { FeaturedCarousel } from "@/components/app/FeaturedCarousel";
 import { BatBrandShowcase } from "@/components/app/BatBrandShowcase";
-import BatBanner from "@/public/images/image1.png"
-import { COMPLETE_CRICKET_KIT_QUERY } from "@/lib/sanity/queries/products";
 import { CompleteCricketKit } from "@/components/app/CompleteCricketKit";
+import {
+  CricketKitsShowcase,
+  type CricketKitProduct,
+} from "@/components/app/CricketKitsShowcase";
 
-import { Barlow_Condensed } from "next/font/google";
-import Link from "next/link";
+import BatBanner from "@/public/images/image1.png";
 
 const barlowCondensed = Barlow_Condensed({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700", "800", "900"],
   display: "swap",
 });
-
 
 const BRAND_CONTENT = {
   CA: {
@@ -59,8 +67,7 @@ function CricketBatsBanner() {
           className="object-cover"
         />
 
-        {/* Subtle contrast for the heading and buttons */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/5" />
+        <div className="absolute inset-0 bg-gradient-to-t " />
 
         <div className="absolute inset-x-0 bottom-[10%] z-10 flex flex-col items-center px-5 text-center sm:bottom-[12%]">
           <h2
@@ -72,14 +79,14 @@ function CricketBatsBanner() {
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3 sm:mt-8 sm:gap-4">
             <Link
               href="/?category=cricket-bats"
-              className="inline-flex min-h-8 rounded-full min-w-24 items-center justify-center bg-white px-5 py-3.5 text-sm font-semibold text-black transition-colors hover:bg-neutral-200"
+              className="inline-flex min-h-8 min-w-24 items-center justify-center rounded-full bg-white px-5 py-3.5 text-sm font-semibold text-black transition-colors hover:bg-neutral-200"
             >
               View Bats
             </Link>
 
             <Link
               href="/?category=cricket"
-              className="inline-flex min-h-8 rounded-full min-w-24 items-center justify-center bg-red-600 px-5 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-red-700"
+              className="inline-flex min-h-8 min-w-24 items-center justify-center rounded-full bg-red-600 px-5 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-red-700"
             >
               Cricket Products
             </Link>
@@ -91,31 +98,38 @@ function CricketBatsBanner() {
 }
 
 export default async function HomePage() {
-  const [categoriesResult, showcaseResult, kitResult] = await Promise.all([
-  sanityFetch({ query: ALL_CATEGORIES_QUERY }),
-  sanityFetch({ query: BAT_BRAND_SHOWCASE_QUERY }),
-  sanityFetch({ query: COMPLETE_CRICKET_KIT_QUERY }),
-]);
+  const [
+    categoriesResult,
+    showcaseResult,
+    kitResult,
+    cricketKitsResult,
+  ] = await Promise.all([
+    sanityFetch({ query: ALL_CATEGORIES_QUERY }),
+    sanityFetch({ query: BAT_BRAND_SHOWCASE_QUERY }),
+    sanityFetch({ query: COMPLETE_CRICKET_KIT_QUERY }),
+    sanityFetch({ query: CRICKET_KITS_SHOWCASE_QUERY }),
+  ]);
 
   const categories = categoriesResult.data;
   const brandProducts = showcaseResult.data;
 
   const collections = Object.entries(BRAND_CONTENT)
-  .map(([brand, content]) => {
-    const collection =
-      brandProducts[brand as keyof typeof BRAND_CONTENT];
+    .map(([brand, content]) => {
+      const collection =
+        brandProducts[brand as keyof typeof BRAND_CONTENT];
 
-    const products = collection?.products ?? [];
+      return {
+        name: brand,
+        headline: content.headline,
+        description: content.description,
+        imageUrl: collection?.imageUrl ?? null,
+        products: collection?.products ?? [],
+      };
+    })
+    .filter((collection) => collection.products.length > 0);
 
-    return {
-      name: brand,
-      headline: content.headline,
-      description: content.description,
-      imageUrl: collection?.imageUrl ?? null,
-      products,
-    };
-  })
-  .filter((collection) => collection.products.length > 0);
+  const cricketKitProducts =
+    cricketKitsResult.data as CricketKitProduct[];
 
   return (
     <main className="min-h-screen bg-white text-zinc-950">
@@ -128,7 +142,10 @@ export default async function HomePage() {
       {collections.length > 0 && (
         <BatBrandShowcase collections={collections} />
       )}
+
       <CompleteCricketKit data={kitResult.data} />
+
+      <CricketKitsShowcase products={cricketKitProducts} />
     </main>
   );
 }

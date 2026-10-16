@@ -446,3 +446,26 @@ export const AI_SEARCH_PRODUCTS_QUERY = defineQuery(`*[
   assemblyRequired,
   variants
 }`);
+
+export const CRICKET_KITS_SHOWCASE_QUERY = defineQuery(`
+  *[
+    _type == "product" &&
+    defined(slug.current) &&
+    defined(images[0].asset) &&
+    count(
+      categories[
+        @->title == "Cricket Kits" ||
+        @->slug.current == "cricket-kits"
+      ]
+    ) > 0
+  ]
+  | order(_createdAt desc)[0...6] {
+    _id,
+    name,
+    "slug": slug.current,
+    price,
+    brand,
+    stock,
+    "imageUrl": images[0].asset->url
+  }
+`);
